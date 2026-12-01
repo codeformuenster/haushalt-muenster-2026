@@ -220,17 +220,30 @@ Jede Meldung ist eine Markdown-Datei in `vue-project/src/news/`. Der Dateiname
 wird zur Adresse (`muensterhack-1-preis.md` → `/#/news/muensterhack-1-preis`).
 Beim Build wandelt ein kleines Vite-Plugin (`vite.config.ts`) sie in HTML um.
 Die Startseite zeigt die drei neuesten, `/#/news` alle. Jede Datei beginnt mit
-diesem Kopf; fehlt ein Feld, bricht der Build ab:
+diesem Kopf; fehlt `titel`, `datum` oder `teaser`, bricht der Build ab. Die
+drei Bildfelder sind freiwillig, gehören aber zusammen:
 
 ```md
 ---
 titel: Überschrift der Meldung
 datum: 2026-11-27
-teaser: Ein bis zwei Sätze für die Übersicht.
+teaser: Text für die Übersicht. Mit Titelbild etwa fünf Sätze, ohne ein bis zwei.
+bild: bilder/beispiel.webp
+bildtext: Was auf dem Bild zu sehen ist (für Screenreader).
+bildnachweis: "Foto: © Vorname Nachname"
 ---
 
 Text in Markdown. Links auf eigene Seiten mit Hash: [Planspiel](#/planspiel)
+
+![Was auf dem Bild zu sehen ist](bilder/noch-eins.webp "Foto: © Vorname Nachname")
 ```
+
+Bilder liegen in `vue-project/src/news/bilder/`, am besten als WebP mit höchstens
+1600 Pixeln Breite. Das Titelbild (`bild`) erscheint in der Übersicht und über dem
+Text. Weitere Bilder stehen im Text in einem eigenen Absatz. Bildtext und Nachweis
+sind bei jedem Bild Pflicht, sonst bricht der Build ab. Der Nachweis wird sichtbar
+am Bild angezeigt. Fotos Dritter bitte auch in [`DATA-LICENSE.md`](DATA-LICENSE.md)
+eintragen.
 
 ### Fachwörter
 

@@ -94,6 +94,15 @@ Quellenvermerk für die bearbeitete Kartengrundlage:
 > [Datenlizenz Deutschland – Namensnennung – Version 2.0](https://www.govdata.de/dl-de/by-2-0).
 > Für Münster Money vereinfacht und für die Kartendarstellung aufbereitet.
 
+## Bilder in den Neuigkeiten
+
+- `vue-project/src/news/bilder/muensterhack-1-preis.webp`: Gewinnerfoto des
+  Münsterhacks 2026. Foto: © Copyright by Martin Rupik / MÜNSTERHACK. Quelle:
+  [itemsnet.de](https://itemsnet.de/wp-content/uploads/2026/10/MARTINRUPIK_260925_MS-HACK_4018.jpg),
+  abgerufen am 01.12.2026. Bearbeitung: auf 1600 Pixel Breite verkleinert und in
+  WebP umgewandelt. Das Foto steht nicht unter der GPL; für eine Weiterverwendung
+  ist die Erlaubnis der Rechteinhaber nötig.
+
 ## Weitere Fremdinhalte
 
 Weitere Quellen, etwa Besoldungs- und Tariftabellen, Bilder oder Dokumente,

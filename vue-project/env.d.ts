@@ -7,6 +7,12 @@ import './node_modules/@awesome.me/webawesome/dist/types/vue'
 
 // Neuigkeiten aus src/news/*.md, umgewandelt vom Plugin in vite.config.ts.
 declare module '*.md' {
-  const artikel: { titel: string; datum: string; teaser: string; html: string }
+  const artikel: {
+    titel: string
+    datum: string
+    teaser: string
+    bild?: { src: string; bildtext: string; nachweis: string }
+    html: string
+  }
   export default artikel
 }

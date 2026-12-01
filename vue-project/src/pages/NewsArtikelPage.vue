@@ -25,6 +25,10 @@ watchEffect(() => {
       <h1 tabindex="-1">{{ artikel.titel }}</h1>
       <time :datetime="artikel.datum">{{ datumLang(artikel.datum) }}</time>
     </header>
+    <figure v-if="artikel.bild">
+      <img :src="artikel.bild.src" :alt="artikel.bild.bildtext" />
+      <figcaption>{{ artikel.bild.nachweis }}</figcaption>
+    </figure>
     <!-- Nur Texte aus dem eigenen Repository, daher v-html unbedenklich. -->
     <div class="mm-news-artikel__text" v-html="artikel.html"></div>
   </article>
@@ -71,9 +75,29 @@ time {
   margin: 0 0 var(--wa-space-m);
 }
 
-.mm-news-artikel__text :deep(img) {
+/* Titelbild und Bilder im Text */
+.mm-news-artikel :deep(figure) {
+  max-width: var(--mm-lesebreite);
+  /* Gleiche Schriftgröße wie der Text, weil die Lesebreite in ch gemessen wird. */
+  font-size: var(--wa-font-size-l);
+  margin: 0;
+}
+
+.mm-news-artikel__text :deep(figure) {
+  margin: 0 0 var(--wa-space-m);
+}
+
+.mm-news-artikel :deep(img) {
+  display: block;
   max-width: 100%;
   height: auto;
   border-radius: var(--wa-border-radius-l);
+}
+
+.mm-news-artikel :deep(figcaption) {
+  margin-top: var(--wa-space-2xs);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  line-height: 1.5;
 }
 </style>

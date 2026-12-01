@@ -3,13 +3,23 @@
  * Eine neue Meldung ist eine neue Markdown-Datei dort; der Dateiname
  * (ohne .md) wird zur Adresse, z. B. #/news/2026-11-27-muensterhack-preis.
  */
+export type NewsBild = {
+  src: string
+  /** Beschreibung für Screenreader. */
+  bildtext: string
+  /** Urheberangabe, steht sichtbar am Bild. */
+  nachweis: string
+}
+
 export type NewsArtikel = {
   slug: string
   titel: string
   /** JJJJ-MM-TT */
   datum: string
-  /** Ein bis zwei Sätze für die Übersicht. */
+  /** Kurzer Text für die Übersicht; mit Titelbild etwa fünf Sätze, ohne ein bis zwei. */
   teaser: string
+  /** Titelbild, erscheint in der Übersicht und über dem Text. */
+  bild?: NewsBild
   html: string
 }
 

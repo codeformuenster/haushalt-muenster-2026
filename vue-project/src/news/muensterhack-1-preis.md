@@ -1,7 +1,10 @@
 ---
 titel: Münster Money gewinnt den 1. Preis beim Münsterhack
 datum: 2026-11-09
-teaser: Beim Münsterhack 2026 hat unser Projekt den ersten Platz belegt. Hier erzählen wir, was Münster Money ist, wie es entstanden ist und wie es weitergeht.
+teaser: Beim Münsterhack 2026 hat unser Projekt den ersten Platz belegt. Darüber freuen wir uns riesig! Der Haushaltsplan der Stadt umfasst über 1.000 Seiten PDF. Er betrifft alle, aber lesen kann ihn nur, wer Zeit, Fachwissen und viel Geduld mitbringt. Aus rund 1.900 Tabellen haben wir deshalb eine Webseite gemacht, auf der man sich durch den Haushalt klicken kann: von den Einnahmen und Ausgaben über den Stellenplan bis zum Planspiel, in dem du selbst das Minus ausgleichst. Hier erzählen wir, was Münster Money ist, wie es entstanden ist und wie es nach dem Hackathon weitergeht.
+bild: bilder/muensterhack-1-preis.webp
+bildtext: Das Team von Münster Money bei der Preisverleihung mit Pokal und einem großen Scheck für Platz 1.
+bildnachweis: "Foto: © Copyright by Martin Rupik / MÜNSTERHACK"
 ---
 
 Am 25. und 26. September 2026 fand der Münsterhack statt, ausgerichtet vom Digital Hub münsterLAND gemeinsam mit der items GmbH. Zwei Tage lang haben Teams an Ideen für Münster gearbeitet. Bei der Preisverleihung am Samstagnachmittag stand fest: **Münster Money belegt den 1. Platz.** Darüber freuen wir uns riesig. Danke an alle, die für uns gestimmt haben, an das Orga-Team und an alle, die uns mit Feedback geholfen haben.
