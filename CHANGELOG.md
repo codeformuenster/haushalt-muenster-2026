@@ -6,7 +6,11 @@ Jeder Abschnitt gliedert sich in „Neu“, „Geändert“, „Behoben“ und �
 
 ## Unveröffentlicht
 
-Branch `feat/gesamt`.
+Noch keine Änderungen.
+
+## 01.12.2026
+
+Schulden und Investitionen, Zeitreihe 2024 bis 2030, Erläuterungen je Produktgruppe.
 
 ### Neu
 
