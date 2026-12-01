@@ -174,7 +174,8 @@ nur dort — dann kommen sich mehrere Leute nicht in die Quere.
 | Zuschüsse an Vereine und Verbände | `/zuschuesse` | `src/pages/ZuschuessePage.vue` |
 | Bezirke | `/bezirke` | `src/pages/BezirkePage.vue` |
 | Planspiel (Haushalt 2026 ausgleichen) | `/planspiel` | `src/pages/PlanspielPage.vue` |
-| Glossar (Fachwörter, Produkte des Haushaltsplans) | `/glossar` | `src/pages/GlossarPage.vue` |
+| Schulden und Investitionen | `/schulden` | `src/pages/SchuldenPage.vue` |
+| Glossar (Fachwörter, Produkte des Haushaltsplans mit Erläuterungen und Bewirtschaftungsregeln je Produktgruppe aus `public/daten/erlaeuterungen.json`) | `/glossar` | `src/pages/GlossarPage.vue` |
 
 Wird eine Seite zu groß für eine Datei, kommen ihre Bestandteile in einen
 eigenen Ordner `src/components/<seite>/`.
@@ -183,9 +184,17 @@ Das Planspiel liest `src/data/planspiel.json`, erzeugt von
 `scripts/pipeline/planspiel_daten.py`; die Entscheidungskarten stehen in
 `src/components/planspiel/karten.ts`. Die Datei enthält die Zeilen 01-26 des
 Gesamtergebnisplans und aller Teilergebnispläne und wird auch von Start-,
-Überblick-, Ein-&-Ausgaben- und Jahresergebnis-Seite gelesen. Die Rücklagen
+Überblick-, Ein-&-Ausgaben- und Jahresergebnis-Seite gelesen. Schema:
+`jahre` listet `{jahr, art}` für 2024 ("Ergebnis (Ist)"), 2025-2027 ("Ansatz") und
+2028-2030 ("Planung"); `gesamt[jahr]` und `produktgruppen[].werte[jahr]` haben für
+jedes dieser Jahre 26 Beträge in € in der Reihenfolge von `zeilen`. Die Einzelwerte der
+Entscheidungskarten (Steuern, Zuschüsse, Stellen usw.) gibt es nur für "2026" und
+"2027". Zeile 26 ist 2025 der ursprüngliche Ansatz und 2028-2030 der Wert vor dem
+globalen Minderaufwand, deshalb weicht die Summe dort von `ruecklagen.json` ab. Die Rücklagen
 2024-2030 für die Jahresergebnis-Seite und das Planspiel stehen in
-`src/data/ruecklagen.json`, erzeugt von `scripts/pipeline/agg_ruecklagen.py`.
+`src/data/ruecklagen.json`, erzeugt von `scripts/pipeline/agg_ruecklagen.py`. Schulden,
+Kredite und Investitionen stehen in `src/data/schulden.json`, erzeugt von
+`scripts/pipeline/agg_schulden.py`.
 
 ### Bitte nicht allein ändern
 
@@ -230,18 +239,26 @@ Team steht noch aus.
 
 ### Stand
 
-Zwei Seiten lesen echte Daten, aufbereitet von Skripten in `preprocessing/`
+Alle Seiten lesen echte Daten. Welches Skript welche Datei erzeugt und welche
+Seite sie liest, steht im [Datenfluss in scripts/README.md](scripts/README.md#datenfluss).
+Zwei Seiten nutzen Skripte aus `preprocessing/`
 (siehe [preprocessing/README.md](preprocessing/README.md)):
 
 * **Zuschüsse** (`/zuschuesse`) — der Zuschussbericht aus Band 2.
   Zu jedem Posten der Tabelle öffnet ein Knopf eine Seitenleiste mit dem
   Ausschnitt der PDF-Seite, einem Link ins Original-PDF und der Zeile der Roh-CSV.
   Die Angaben dafür erzeugt `scripts/pipeline/quellen_zuschuesse.py` aus dem lokalen PDF.
+  Ein Jahresschalter stellt alle Summen und Diagramme auf 2026 oder 2027 um.
+  Darunter stehen die indirekten Zuschüsse (vergünstigte Erbbaurechte und Mieten,
+  Anlagen 3 und 4 des Berichts) aus `scripts/pipeline/agg_zuschuesse_indirekt.py`.
 * **Bezirke** (`/bezirke`) — die bezirksbezogenen Haushaltsangaben aus Band 2,
   auf einer Karte der sechs Stadtbezirke.
 
-**Ein- & Ausgaben** und **Stellenplan** lesen ihre Zahlen direkt aus CSV bzw.
-JSON unter `vue-project/src/`, ohne Skript in `preprocessing/`.
+**Ein- & Ausgaben** liest Erträge, Aufwendungen und Investitionen (Ein- und
+Auszahlungen aus Investitionstätigkeit) je Produktgruppe aus einer CSV, die
+`preprocessing/preprocess_gesamtuebersicht.py` aus der Gesamtübersicht erzeugt
+(mit Summenprüfung der Investitionen), und die Aufwandsarten (Zeilen 11-16) aus
+`src/data/planspiel.json`. **Stellenplan** liest JSON unter `vue-project/src/`.
 
 Die Hauptkennzahl der App ist das **Jahresergebnis** (Zeile 26 des Ergebnisplans):
 ordentliches Ergebnis plus Finanzergebnis (Finanzerträge minus Zinsen). Danach

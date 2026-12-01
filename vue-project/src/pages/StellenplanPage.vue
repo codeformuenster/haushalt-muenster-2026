@@ -8,8 +8,9 @@ import ChartCard from '@/components/ui/ChartCard.vue'
 import DatenTabelle from '@/components/ui/DatenTabelle.vue'
 import BaseChart from '@/components/ui/BaseChart.vue'
 import { KATEGORIE_FARBEN, POL_FARBEN } from '@/charts/echartsTheme'
-import { euro, euroKurz, vzae } from '@/charts/format'
+import { euro, euroKurz, prozent, vzae } from '@/charts/format'
 import { BESOLDUNG_QUELLE } from '@/data/besoldung'
+import { produktbereichName } from '@/data/ergebnisplan'
 import daten from '@/data/stellenplan.json'
 import { TARIF_QUELLEN } from '@/data/tvoed'
 import { hinweisZumWert, jahresentgelt, schaetzung } from '@/lib/entgelt'
@@ -79,10 +80,10 @@ const auswahlZeilen = computed(() =>
   ),
 )
 const bereiche = computed<RangZeile[]>(() =>
-  Object.entries(daten.areas)
-    .map(([code, name]) => ({
+  Object.keys(daten.areas)
+    .map((code) => ({
       code,
-      name,
+      name: produktbereichName(code),
       value: stellen
         .filter((row) => row.year === jahr.value && row.code.startsWith(code))
         .reduce((summe, row) => summe + wert(row), 0),
@@ -175,9 +176,7 @@ const gruppenName = (key: string) =>
     .replace('TVOEDFEST', 'TVöD fest')
 const quelle = 'Haushaltsplan 2026/27, Band 2 · Stellenplan nach Besoldungsgruppen'
 const bereichName = computed(() =>
-  bereich.value === 'all'
-    ? ''
-    : ((daten.areas as Record<string, string>)[bereich.value] ?? 'Produktbereich'),
+  bereich.value === 'all' ? '' : produktbereichName(bereich.value),
 )
 const titel = computed(() =>
   ansicht.value === 'change'
@@ -189,13 +188,18 @@ const titel = computed(() =>
 const beschreibung = computed(() =>
   ansicht.value === 'change'
     ? '2027 minus 2026 · Änderungen nach Größe sortiert · Balken auswählen'
-    : bereich.value === 'all'
-      ? `Fläche = ${kennzahl.value === 'vzae' ? 'Stellenumfang' : 'geschätztes Tabellenentgelt'} · Themenbereich auswählen`
-      : `Fläche = ${kennzahl.value === 'vzae' ? 'Stellenumfang' : 'geschätztes Tabellenentgelt'} · Produktgruppe auswählen`,
+    : [
+        kennzahl.value === 'vzae'
+          ? 'Länge = Stellenumfang · Violett: Anteil der Beamtinnen und Beamten'
+          : 'Länge = geschätztes Tabellenentgelt · Violett: Anteil der Beamtinnen und Beamten an diesen Kosten',
+        bereich.value === 'all' ? 'Themenbereich auswählen' : 'Produktgruppe auswählen',
+      ].join(' · '),
 )
 const ohneVeraenderung = computed(() => ansicht.value === 'change' && !balken.value.length)
 const hauptHoehe = computed(() =>
-  ansicht.value === 'map' ? '520px' : `${Math.max(240, balken.value.length * 40 + 75)}px`,
+  ansicht.value === 'map'
+    ? `${bestandZeilen.value.length * bestandLayout.value.zeile + 8}px`
+    : `${Math.max(240, balken.value.length * 40 + 75)}px`,
 )
 const detailZeilen = computed(() =>
   [...gruppen.value]
@@ -208,131 +212,255 @@ const detailZeilen = computed(() =>
 )
 const detailHoehe = computed(() => `${Math.max(180, detailZeilen.value.length * 38 + 70)}px`)
 const tooltip = { renderMode: 'richText' as const, confine: true }
-const anteilsFarbe = (beamtenAnteil: number) => {
-  const tarif = [0, 113, 236]
-  const beamte = [205, 73, 28]
-  const anteil = Math.max(0, Math.min(1, beamtenAnteil))
-  const kanaele = tarif.map((wert, index) =>
-    Math.round(wert + ((beamte[index] ?? wert) - wert) * anteil),
-  )
-  return `rgb(${kanaele.join(', ')})`
-}
-/** VZÄ nach Beschäftigungsart und Anteil der Beamtenstellen, 0–1. */
-const statusSummen = (rows: Stelle[]) => {
-  let tarif = 0
-  let beamte = 0
-  for (const row of rows)
-    for (const [key, value] of Object.entries(row.grades)) {
-      if (key.startsWith('Tarif_')) tarif += value
-      else if (key.startsWith('Beamte_')) beamte += value
-    }
-  return { tarif, beamte, beamtenAnteil: tarif + beamte === 0 ? 0 : beamte / (tarif + beamte) }
-}
-/** Beamtenanteil einer Tabellenzeile – die Treemap zeigt ihn nur als Farbe. */
-const beamtenAnteilZeile = (row: RangZeile) =>
-  statusSummen(
-    stellen.filter(
-      (r) =>
-        r.year === jahr.value &&
-        (row.kind === 'area' ? r.code.startsWith(row.code) : r.code === row.code),
-    ),
-  ).beamtenAnteil
-const treemapDaten = computed(() => {
-  if (bereich.value === 'all')
-    return Object.entries(daten.areas)
-      .map(([code, name]) => {
-        const rows = stellen.filter((row) => row.year === jahr.value && row.code.startsWith(code))
-        const status = statusSummen(rows)
-        return {
-          name,
-          value: rows.reduce((summe, row) => summe + wert(row), 0),
-          areaCode: code,
-          ...status,
-          itemStyle: { color: anteilsFarbe(status.beamtenAnteil) },
-        }
-      })
-      .filter((row) => row.value > 0)
-
-  return auswahlZeilen.value.map((row) => {
-    const status = statusSummen([row])
-    return {
-      name: anzeigeName(row.name),
-      value: wert(row),
-      code: row.code,
-      areaCode: bereich.value,
-      ...status,
-      itemStyle: { color: anteilsFarbe(status.beamtenAnteil) },
-    }
+/** Textfarbe und Rahmen der gewählten Produktgruppe, wie TEXT_NORMAL aus echartsTheme.ts. */
+const TEXT_FARBE = '#31333d'
+/** Breite des Diagrammrahmens in Pixeln, gemessen per ResizeObserver (auf 10 px gerundet). */
+const chartRahmen = ref<HTMLElement | null>(null)
+const chartBreite = ref(800)
+let rahmenBeobachter: ResizeObserver | undefined
+watch(chartRahmen, (element) => {
+  rahmenBeobachter?.disconnect()
+  if (!element) return
+  rahmenBeobachter = new ResizeObserver(([eintrag]) => {
+    const breite = Math.round((eintrag?.contentRect.width ?? 0) / 10) * 10
+    if (breite > 0) chartBreite.value = breite
   })
+  rahmenBeobachter.observe(element)
+})
+onBeforeUnmount(() => rahmenBeobachter?.disconnect())
+/** Unter dieser Breite steht der Name über dem Balken statt links daneben. */
+const schmal = computed(() => chartBreite.value < 560)
+const SCHRIFT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+let messKontext: CanvasRenderingContext2D | null | undefined
+/** Textbreite in Pixeln mit der Diagrammschrift – für Umbruch und Platz der Beschriftung. */
+const textBreite = (text: string, groesse: number, gewicht = 400) => {
+  if (messKontext === undefined) messKontext = document.createElement('canvas').getContext('2d')
+  if (!messKontext) return Math.ceil(text.length * groesse * 0.6)
+  messKontext.font = `${gewicht} ${groesse}px ${SCHRIFT}`
+  return Math.ceil(messKontext.measureText(text).width) + 1
+}
+/** Bricht einen Namen in Zeilen bis `breite` Pixel um, notfalls im Wort – gekürzt wird nichts. */
+const umbrechen = (text: string, breite: number, groesse: number, gewicht = 400) => {
+  const passt = (t: string) => textBreite(t, groesse, gewicht) <= breite
+  const zeilen: string[] = []
+  let zeile = ''
+  for (const wort of text.split(' ')) {
+    const versuch = zeile ? `${zeile} ${wort}` : wort
+    if (passt(versuch)) {
+      zeile = versuch
+      continue
+    }
+    if (zeile) zeilen.push(zeile)
+    let rest = wort
+    while (!passt(rest) && rest.length > 1) {
+      let n = rest.length - 1
+      while (n > 1 && !passt(rest.slice(0, n))) n--
+      zeilen.push(rest.slice(0, n))
+      rest = rest.slice(n)
+    }
+    zeile = rest
+  }
+  if (zeile) zeilen.push(zeile)
+  return zeilen
+}
+/** Anteil als ganze Prozentzahl für die Beschriftung; Randwerte nicht auf 0 % oder 100 % runden. */
+const ganzProzent = (anteil: number) => {
+  if (anteil > 0 && anteil < 0.005) return '< 1 %'
+  if (anteil < 1 && anteil > 0.995) return '> 99 %'
+  return `${Math.round(anteil * 100)} %`
+}
+/**
+ * Stellen und geschätzte Kosten von Stellenplanzeilen, getrennt nach Beamten und
+ * Tarif. Die Tarifkosten sind der Rest der Schätzung (samt TVöD-Festentgelt),
+ * damit beide Teile zusammen genau die Balkenlänge ergeben. `beamte`, `tarif` und
+ * `anteil` folgen der gewählten Kennzahl.
+ */
+const aufteilung = (rows: Stelle[]) => {
+  let beamteVzae = 0
+  let tarifVzae = 0
+  let beamteEuro = 0
+  let euro = 0
+  for (const row of rows) {
+    euro += entgelt(row)
+    for (const [key, value] of Object.entries(row.grades)) {
+      if (key.startsWith('Tarif_')) tarifVzae += value
+      else if (key.startsWith('Beamte_')) {
+        beamteVzae += value
+        beamteEuro +=
+          (jahresentgelt(key, row.year, stufe.value, besoldungsStufe.value) ?? 0) * value
+      }
+    }
+  }
+  const tarifEuro = euro - beamteEuro
+  const [beamte, tarif] =
+    kennzahl.value === 'vzae' ? [beamteVzae, tarifVzae] : [beamteEuro, tarifEuro]
+  return {
+    beamteVzae,
+    tarifVzae,
+    beamteEuro,
+    tarifEuro,
+    beamte,
+    tarif,
+    anteil: beamte + tarif === 0 ? 0 : beamte / (beamte + tarif),
+  }
+}
+const stellenVon = (row: RangZeile) =>
+  stellen.filter(
+    (r) =>
+      r.year === jahr.value &&
+      (row.kind === 'area' ? r.code.startsWith(row.code) : r.code === row.code),
+  )
+/** Beamtenanteil einer Tabellenzeile in der gewählten Kennzahl, genauer als im Diagramm. */
+const beamtenAnteilZeile = (row: RangZeile) => aufteilung(stellenVon(row)).anteil
+/** Zeilen der Bestandsansicht: dieselbe Rangfolge wie die Tabelle, dazu die Aufteilung. */
+const bestandZeilen = computed(() =>
+  ansicht.value === 'map'
+    ? sortiert.value.map((row) => ({ ...row, ...aufteilung(stellenVon(row)) }))
+    : [],
+)
+type BestandZeile = (typeof bestandZeilen.value)[number]
+const BALKEN_HOEHE = 14
+/**
+ * Namenszeilen, Beschriftung am Balkenende und Zeilenhöhe für die aktuelle Breite.
+ * Breit: Name links an der Achse, Wert rechts am Balken. Schmal: Name und Wert
+ * über dem Balken, der dann die volle Breite hat.
+ */
+const bestandLayout = computed(() => {
+  const zeilen = bestandZeilen.value
+  const etiketten = zeilen.map((z) => `${wertFormat(z.value)} · ${ganzProzent(z.anteil)} Beamte`)
+  if (schmal.value) {
+    const namen = zeilen.map((z) => umbrechen(z.name, chartBreite.value - 4, 13, 600))
+    const kopf = Math.max(1, ...namen.map((n) => n.length)) * 17 + 18
+    return { namen, etiketten, kopf, zeile: kopf + BALKEN_HOEHE + 14, rechts: 0 }
+  }
+  const namen = zeilen.map((z) =>
+    umbrechen(z.name, Math.min(260, Math.round(chartBreite.value * 0.28)), 12),
+  )
+  return {
+    namen,
+    etiketten,
+    kopf: 0,
+    zeile: Math.max(30, Math.max(1, ...namen.map((n) => n.length)) * 15 + 14),
+    rechts: Math.max(0, ...etiketten.map((e) => textBreite(e, 12))) + 20,
+  }
+})
+const bestandTooltip = (z: BestandZeile) =>
+  [
+    z.kind === 'area' ? z.name : `${z.code} · ${z.name}`,
+    `Stellen: ${vzae(z.beamteVzae + z.tarifVzae)} VZÄ`,
+    `  Beamte ${vzae(z.beamteVzae)} · Tarif ${vzae(z.tarifVzae)}`,
+    `Geschätzte Kosten (TVöD ${stufe.value}, Besoldung ${besoldungsStufe.value}): ${euroKurz(z.beamteEuro + z.tarifEuro)}`,
+    `  Beamte ${euroKurz(z.beamteEuro)} · Tarif ${euroKurz(z.tarifEuro)}`,
+  ].join('\n')
+/**
+ * Bestand als waagerechte Balken: Länge = gewählte Kennzahl, links der Teil der
+ * Beamtinnen und Beamten (violett), rechts der Tarifteil (blau) wie in der Detailkarte.
+ */
+const bestandOption = computed<EChartsOption>(() => {
+  const zeilen = bestandZeilen.value
+  const layout = bestandLayout.value
+  const max = Math.max(0, ...zeilen.map((z) => z.value))
+  const ziel = (z: BestandZeile) => (z.kind === 'area' ? { areaCode: z.code } : { code: z.code })
+  const segment = (z: BestandZeile, wert: number, farbe: string, rundung: number[]) => ({
+    value: wert,
+    ...ziel(z),
+    itemStyle:
+      z.code === auswahl.value
+        ? { color: farbe, borderRadius: rundung, borderColor: TEXT_FARBE, borderWidth: 2 }
+        : { color: farbe, borderRadius: rundung },
+  })
+  return {
+    tooltip: {
+      ...tooltip,
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: (params: unknown) => {
+        const erster = (params as { dataIndex?: number }[])[0]
+        const zeile = zeilen[erster?.dataIndex ?? 0]
+        return zeile ? bestandTooltip(zeile) : ''
+      },
+    },
+    grid: schmal.value
+      ? { left: 0, right: 0, top: 4, bottom: 4 }
+      : { left: 0, right: layout.rechts, top: 4, bottom: 4, containLabel: true },
+    xAxis: { type: 'value', show: false, max },
+    yAxis: {
+      type: 'category',
+      inverse: true,
+      data: zeilen.map((z) => z.name),
+      axisTick: { show: false },
+      axisLine: { show: !schmal.value },
+      axisLabel: schmal.value
+        ? { show: false }
+        : {
+            interval: 0,
+            fontSize: 12,
+            lineHeight: 15,
+            formatter: (_wert: string, index: number) => layout.namen[index]?.join('\n') ?? '',
+          },
+    },
+    series: [
+      // Schmal: eine unsichtbare Spalte je Zeile trägt Name und Wert über dem Balken.
+      ...(schmal.value
+        ? [
+            {
+              type: 'bar' as const,
+              barWidth: layout.kopf,
+              barGap: '0%',
+              cursor: 'pointer',
+              itemStyle: { color: 'transparent' },
+              emphasis: { disabled: true },
+              data: zeilen.map((z) => ({ value: max, ...ziel(z) })),
+              label: {
+                show: true,
+                // Unten links in der unsichtbaren Spalte, also direkt über dem Balken.
+                position: ['0%', '100%'],
+                align: 'left' as const,
+                verticalAlign: 'bottom' as const,
+                // Ohne feste Farbe wählt ECharts für Text „im“ Balken eine helle Farbe.
+                color: TEXT_FARBE,
+                formatter: (p: { dataIndex: number }) =>
+                  [
+                    ...(layout.namen[p.dataIndex] ?? []).map((zeile) => `{name|${zeile}}`),
+                    `{wert|${layout.etiketten[p.dataIndex] ?? ''}}`,
+                  ].join('\n'),
+                rich: {
+                  name: { fontSize: 13, fontWeight: 600, lineHeight: 17 },
+                  wert: { fontSize: 12, lineHeight: 18 },
+                },
+              },
+            },
+          ]
+        : []),
+      {
+        type: 'bar',
+        name: 'Beamtinnen / Beamte',
+        stack: 'bestand',
+        barWidth: BALKEN_HOEHE,
+        cursor: 'pointer',
+        data: zeilen.map((z) => segment(z, z.beamte, KATEGORIE_FARBEN[3], [3, 0, 0, 3])),
+      },
+      {
+        type: 'bar',
+        name: 'Tarifbeschäftigte',
+        stack: 'bestand',
+        barWidth: BALKEN_HOEHE,
+        cursor: 'pointer',
+        data: zeilen.map((z) => segment(z, z.tarif, KATEGORIE_FARBEN[0], [0, 3, 3, 0])),
+        label: schmal.value
+          ? { show: false }
+          : {
+              show: true,
+              position: 'right',
+              fontSize: 12,
+              formatter: (p) => layout.etiketten[p.dataIndex] ?? '',
+            },
+      },
+    ],
+  }
 })
 const hauptOption = computed<EChartsOption>(() => {
-  if (ansicht.value === 'map')
-    return {
-      tooltip: {
-        ...tooltip,
-        formatter: (params: unknown) => {
-          const info = params as {
-            name: string
-            value: number
-            data?: { beamtenAnteil?: number; beamte?: number; tarif?: number }
-          }
-          const zeilen = [`${info.name}`, wertFormat(Number(info.value))]
-          if (
-            typeof info.data?.beamtenAnteil === 'number' &&
-            typeof info.data.beamte === 'number' &&
-            typeof info.data.tarif === 'number'
-          ) {
-            zeilen.push(`${vzae(info.data.beamtenAnteil * 100)} % Beamtinnen / Beamte`)
-            zeilen.push(`${vzae(info.data.beamte)} VZÄ Beamte`)
-            zeilen.push(`${vzae(info.data.tarif)} VZÄ tariflich`)
-          }
-          return zeilen.join('\n')
-        },
-      },
-      series: [
-        {
-          type: 'treemap',
-          roam: false,
-          nodeClick: false,
-          breadcrumb: { show: false },
-          left: 0,
-          right: 0,
-          top: 12,
-          bottom: 0,
-          upperLabel: {
-            show: false,
-            height: 42,
-            overflow: 'truncate',
-          },
-          label: {
-            show: true,
-            color: '#ffffff',
-            fontSize: bereich.value === 'all' ? 16 : 12,
-            fontWeight: bereich.value === 'all' ? 650 : 400,
-            lineHeight: bereich.value === 'all' ? 23 : 16,
-            overflow: 'truncate',
-            formatter: (p) => {
-              const data = p.data as { beamte?: number; tarif?: number }
-              return bereich.value === 'all'
-                ? `${p.name}\n${wertFormat(Number(p.value))}`
-                : `${p.name}\n(${vzae(data.beamte ?? 0)} Beamte, ${vzae(data.tarif ?? 0)} tariflich)`
-            },
-          },
-          levels: [
-            { itemStyle: { borderWidth: 0, gapWidth: 5 } },
-            {
-              itemStyle: { borderColor: '#ffffff', borderWidth: 3, gapWidth: 2 },
-              upperLabel: { show: false },
-            },
-            {
-              itemStyle: { borderColor: '#ffffff', borderWidth: 1, gapWidth: 1 },
-              upperLabel: { show: false },
-            },
-          ],
-          data: treemapDaten.value,
-        },
-      ],
-    }
+  if (ansicht.value === 'map') return bestandOption.value
   return {
     tooltip: {
       ...tooltip,
@@ -422,10 +550,12 @@ watch([kennzahl, jahr, stufe, besoldungsStufe], () =>
   melden(`Stadt insgesamt ${jahr.value}: ${wertFormat(kennzahlGesamt.value)}`),
 )
 
-/* Fokusziele: Überschrift der Produktgruppen-Karte und der Rangliste. */
+/* Fokusziele: Überschrift der Produktgruppen-Karte, der Rangliste (nur bei den
+   Veränderungen), der Pfad und als letzter Halt die Bereichsauswahl. */
 const detailTitel = ref<HTMLElement | null>(null)
 const toplisteTitel = ref<HTMLElement | null>(null)
 const pfadTitel = ref<HTMLElement | null>(null)
+const bereichAuswahl = ref<HTMLElement | null>(null)
 async function produktgruppeWaehlen(code: string) {
   auswahl.value = code
   // Die Karte erscheint weiter unten: Fokus auf ihre Überschrift.
@@ -435,7 +565,7 @@ async function produktgruppeWaehlen(code: string) {
 /** Nach einem Bereichswechsel verschwindet der gewählte Eintrag – Fokus neu setzen. */
 async function bereichFokussieren() {
   await nextTick()
-  ;(toplisteTitel.value ?? pfadTitel.value)?.focus()
+  ;(toplisteTitel.value ?? pfadTitel.value ?? bereichAuswahl.value)?.focus()
 }
 function auswahlAendern(ereignis: Event) {
   auswahl.value = auswahlWert(ereignis)
@@ -472,7 +602,7 @@ function zurUebersicht() {
       beschreibung="Wo arbeitet die Stadt? Der Stellenatlas zeigt geplante Stellen in Vollzeitäquivalenten (VZÄ)."
     />
     <p class="mm-visually-hidden" role="status">{{ statusMeldung }}</p>
-    <wa-card class="mm-kennzahlen-band">
+    <wa-card>
       <dl class="mm-kennzahlen">
         <div class="mm-kennzahl">
           <dt>Stadt insgesamt · {{ jahr }}</dt>
@@ -554,14 +684,15 @@ function zurUebersicht() {
           <wa-option value="2027">2027</wa-option>
         </wa-select>
         <wa-select
+          ref="bereichAuswahl"
           class="stellen-bereich"
           label="Produktbereich"
           :value="bereich"
           @change="bereich = auswahlWert($event)"
         >
           <wa-option value="all">Alle Produktbereiche</wa-option>
-          <wa-option v-for="(name, code) in daten.areas" :key="code" :value="code">
-            {{ name }}
+          <wa-option v-for="code in Object.keys(daten.areas)" :key="code" :value="code">
+            {{ produktbereichName(code) }}
           </wa-option>
         </wa-select>
       </div>
@@ -572,22 +703,23 @@ function zurUebersicht() {
       :quelle="quelle"
       :pdf="{ band: 2, seite: 41 }"
     >
-      <nav v-if="bereich !== 'all'" class="stellen-pfad" aria-label="Pfad">
-        <button type="button" class="stellen-zurueck" @click="zurUebersicht">
-          <span aria-hidden="true">←</span> Alle Themenbereiche
-        </button>
-        <span aria-hidden="true">›</span>
-        <strong ref="pfadTitel" tabindex="-1" aria-current="location">{{ bereichName }}</strong>
-      </nav>
-      <div
-        v-if="ansicht === 'map'"
-        class="stellen-farbskala"
-        role="group"
-        aria-label="Farbskala für den Beamtenanteil"
-      >
-        <span>0 % Beamte</span>
-        <i aria-hidden="true"></i>
-        <span>100 % Beamte</span>
+      <!-- Pfad und Legende teilen sich eine Zeile. -->
+      <div v-if="bereich !== 'all' || ansicht === 'map'" class="stellen-kopfzeile">
+        <nav v-if="bereich !== 'all'" class="stellen-pfad" aria-label="Pfad">
+          <button type="button" class="stellen-zurueck" @click="zurUebersicht">
+            <span aria-hidden="true">←</span> Alle Themenbereiche
+          </button>
+          <!-- Trenner und Ziel brechen gemeinsam um, damit „›“ nicht allein am Zeilenende steht. -->
+          <span class="stellen-pfad__ziel">
+            <span aria-hidden="true">›</span>
+            <strong ref="pfadTitel" tabindex="-1" aria-current="location">{{ bereichName }}</strong>
+          </span>
+        </nav>
+        <p v-if="ansicht === 'map'" class="stellen-legende stellen-legende--haupt">
+          <span class="mm-visually-hidden">Balkenfarben: </span>
+          <span><i :style="{ background: KATEGORIE_FARBEN[3] }"></i>Beamtinnen / Beamte</span>
+          <span><i :style="{ background: KATEGORIE_FARBEN[0] }"></i>Tarifbeschäftigte</span>
+        </p>
       </div>
       <!-- Status bleibt im DOM, nur der Text erscheint bei Bedarf. -->
       <p class="stellen-leermeldung" role="status">
@@ -596,30 +728,34 @@ function zurUebersicht() {
           Produktgruppe.</template
         >
       </p>
-      <div v-if="!ohneVeraenderung" class="stellen-visualisierung">
-        <BaseChart
-          :key="`${ansicht}-${bereich}`"
-          :option="hauptOption"
-          :hoehe="hauptHoehe"
-          @chart-click="waehlen"
-        />
-        <aside class="stellen-topliste" aria-labelledby="stellen-topliste-titel">
+      <!-- Im Bestand nimmt das Balkendiagramm die volle Breite; die Rangliste gibt es nur
+           bei den Veränderungen. Tastaturweg im Bestand: Bereichsauswahl und Tabelle. -->
+      <div
+        v-if="!ohneVeraenderung"
+        class="stellen-visualisierung"
+        :class="{ 'stellen-visualisierung--mit-liste': ansicht === 'change' }"
+      >
+        <div ref="chartRahmen">
+          <BaseChart
+            :key="`${ansicht}-${bereich}`"
+            :option="hauptOption"
+            :hoehe="hauptHoehe"
+            @chart-click="waehlen"
+          />
+        </div>
+        <aside
+          v-if="ansicht === 'change'"
+          class="stellen-topliste"
+          aria-labelledby="stellen-topliste-titel"
+        >
           <h3 id="stellen-topliste-titel" ref="toplisteTitel" tabindex="-1">
-            {{
-              ansicht === 'change'
-                ? 'Größte Veränderungen'
-                : bereich === 'all'
-                  ? 'Größte Themenbereiche'
-                  : 'Größte Produktgruppen'
-            }}
+            Größte Veränderungen
           </h3>
           <ol role="list">
             <li v-for="row in topListe" :key="row.code">
               <button type="button" @click="rangWaehlen(row)">
                 <span>{{ row.kind === 'area' ? row.name : `${row.code} · ${row.name}` }}</span>
-                <strong>{{
-                  ansicht === 'change' ? deltaFormat(row.value) : wertFormat(row.value)
-                }}</strong>
+                <strong>{{ deltaFormat(row.value) }}</strong>
               </button>
             </li>
           </ol>
@@ -658,7 +794,7 @@ function zurUebersicht() {
                 {{ ansicht === 'change' ? deltaFormat(row.value) : wertFormat(row.value) }}
               </td>
               <td v-if="ansicht === 'map'" class="mm-zahl">
-                {{ vzae(beamtenAnteilZeile(row) * 100) }} %
+                {{ prozent(beamtenAnteilZeile(row)) }}
               </td>
             </tr>
           </tbody>
@@ -864,9 +1000,6 @@ function zurUebersicht() {
   align-items: end;
   gap: var(--wa-space-s);
 }
-.stellen-filter {
-  flex-wrap: wrap;
-}
 /* Planjahr und Produktbereich bleiben als Paar am rechten Rand. */
 .stellen-filter__rechts {
   margin-left: auto;
@@ -909,9 +1042,16 @@ button[aria-pressed='true'] {
 }
 .stellen-visualisierung {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.3fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--wa-space-l);
   align-items: start;
+}
+.stellen-visualisierung--mit-liste {
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.3fr);
+}
+/* Luft zwischen Diagramm und Tabellen-Aufklapper. */
+.stellen-visualisierung + details {
+  margin-top: var(--wa-space-m);
 }
 .stellen-visualisierung > * {
   min-width: 0;
@@ -921,8 +1061,13 @@ button[aria-pressed='true'] {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--wa-space-xs);
-  margin-bottom: var(--wa-space-s);
   color: var(--wa-color-text-quiet);
+}
+.stellen-pfad__ziel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  min-width: 0;
 }
 .stellen-zurueck {
   min-height: 36px;
@@ -946,24 +1091,26 @@ h3 {
   margin-right: 0.35rem;
   border-radius: 50%;
 }
+/* Legende über dem Bestandsdiagramm: Felder in den Balkenfarben. */
 .stellen-legende--haupt {
-  margin-bottom: var(--wa-space-xs);
-}
-.stellen-farbskala {
-  display: grid;
-  grid-template-columns: auto minmax(7rem, 18rem) auto;
-  align-items: center;
-  gap: var(--wa-space-xs);
-  width: fit-content;
-  margin-bottom: var(--wa-space-xs);
+  margin: 0;
   color: var(--wa-color-text-quiet);
-  font-size: var(--wa-font-size-s);
 }
-.stellen-farbskala i {
-  display: block;
-  height: 0.75rem;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgb(0 113 236), rgb(205 73 28));
+.stellen-pfad + .stellen-legende--haupt {
+  margin-left: auto;
+}
+.stellen-legende--haupt i {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 3px;
+  vertical-align: -0.15em;
+}
+.stellen-kopfzeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-l);
+  margin-bottom: var(--wa-space-s);
 }
 .stellen-topliste {
   border-left: 1px solid var(--wa-color-surface-border);
@@ -1098,16 +1245,18 @@ td .stellen-leise {
   margin: 0;
 }
 @media (max-width: 850px) {
-  .stellen-visualisierung {
+  .stellen-visualisierung--mit-liste {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* Schmal: Legende in eine eigene Zeile unter den Pfad. */
+  .stellen-pfad + .stellen-legende--haupt {
+    flex-basis: 100%;
+    margin-left: 0;
   }
   .stellen-topliste {
     border-left: 0;
     border-top: 1px solid var(--wa-color-surface-border);
     padding: var(--wa-space-m) 0 0;
-  }
-  .stellen-filter {
-    flex-wrap: wrap;
   }
   .stellen-filter__rechts {
     flex: 1 1 100%;
@@ -1115,11 +1264,6 @@ td .stellen-leise {
   }
   .stellen-filter__rechts > wa-select {
     flex: 1 1 8rem;
-  }
-  .stellen-filter > label,
-  .stellen-filter > label:last-child {
-    flex: 1 1 12rem;
-    width: auto;
   }
   .entgelt-kopf {
     align-items: stretch;
